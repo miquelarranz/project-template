@@ -83,4 +83,24 @@ grep -q 'locales = \["en", "ca"\]' w-i18n/src/i18n/i18n.ts || fail "language lis
 ! copier copy "${D[@]}" --data type=web-app --data i18n=true --data languages=en,es --data default_language=fr "$tmp/tpl" bad-i18n >/dev/null 2>&1 || fail "default outside languages accepted"
 copier copy "${D[@]}" --data type=monorepo --data i18n=true "$tmp/tpl" mono-i18n >/dev/null
 [ ! -e mono-i18n/src ] || fail "monorepo got i18n files"
+
+# 7. backups module: off by default, on adds scripts/workflow/docs, update toggles them
+BK=(scripts/backup-db.sh scripts/restore-db.sh scripts/backup-age-recipients.txt .github/workflows/backup.yml docs/backups.md)
+copier copy "${D[@]}" --data type=web-app "$tmp/tpl" bk-no >/dev/null
+for f in "${BK[@]}"; do [ ! -e "bk-no/$f" ] || fail "backups=no generated $f"; done
+grep -q "only copy" bk-no/docs/deploy.md || fail "deploy.md must say Fly backups are the only copy"
+grep -q "only copy" bk-no/docs/decisions/0002-database-backups.md || fail "ADR must say Fly backups are the only copy"
+copier copy "${D[@]}" --data type=web-app --data backups=true "$tmp/tpl" bk-yes >/dev/null
+for f in "${BK[@]}"; do [ -e "bk-yes/$f" ] || fail "backups=yes missing $f"; done
+[ -x bk-yes/scripts/backup-db.sh ] && [ -x bk-yes/scripts/restore-db.sh ] || fail "scripts not executable"
+grep -q 'secrets.BACKUP_S3_BUCKET' bk-yes/.github/workflows/backup.yml || fail "workflow secrets syntax lost"
+! grep -rIEn 'AGE-SECRET-KEY|BEGIN [A-Z ]*PRIVATE KEY' bk-yes --exclude-dir=.git || fail "private key in output"
+! grep -q 'only copy' bk-yes/docs/deploy.md || fail "yes: deploy.md still says only copy"
+bash -n bk-yes/scripts/backup-db.sh
+# update toggles files (managed files only; once-only docs are the project's)
+(cd bk-no && git init -q -b main && git config user.email t@t && git config user.name t && git add -A && git commit -qm init)
+(cd bk-no && copier update "${D[@]}" --vcs-ref=HEAD --data backups=true >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; exit 1; })
+for f in scripts/backup-db.sh scripts/restore-db.sh .github/workflows/backup.yml; do [ -e "bk-no/$f" ] || fail "update to yes did not add $f"; done
+(cd bk-no && git add -A && git commit -qm yes && copier update "${D[@]}" --vcs-ref=HEAD --data backups=false >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; exit 1; })
+for f in scripts/backup-db.sh scripts/restore-db.sh .github/workflows/backup.yml; do [ ! -e "bk-no/$f" ] || fail "update to no did not remove $f"; done
 echo "all template tests passed"

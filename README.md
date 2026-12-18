@@ -9,7 +9,7 @@ pipx install copier
 copier copy gh:miquelarranz/project-template my-project
 ```
 
-It asks for `type` (`web-app` or `monorepo`), `mcp` (monorepo only), `name` (lowercase letters, digits and dashes; anything else is refused), `description`, `app`, `domain` and `cheap_fly`. Answers are saved in `.copier-answers.yml`.
+It asks for `type` (`web-app` or `monorepo`), `mcp` (monorepo only), `name` (lowercase letters, digits and dashes; anything else is refused), `description`, `app`, `domain`, `cheap_fly` and `backups`. Answers are saved in `.copier-answers.yml`.
 
 Update an existing project later (it must be a git repo with a clean tree):
 
@@ -52,6 +52,8 @@ Astro SSR with Postgres (plain SQL migrations in `drizzle/`), a `Dockerfile` on 
 ## Optional modules
 
 - `i18n` (web-app only, asks `languages` and `default_language`): `src/i18n`, `src/pages/[lang]/` and a `/` redirect to the default language. An unknown prefix returns 404. With `i18n: false` none of these files exist.
+
+`backups` (default no) adds encrypted off-Fly backups: `scripts/backup-db.sh`, `scripts/restore-db.sh`, `scripts/backup-age-recipients.txt` (once-only: you paste your age public key), `.github/workflows/backup.yml` and `docs/backups.md`. ADR 0002 and `docs/deploy.md` say which applies; with no, Fly's backups are the only copy. Docs are once-only, so after changing the answer with `copier update`, the scripts and workflow appear or disappear but you edit the docs yourself.
 
 Later tickets add more optional modules.
 

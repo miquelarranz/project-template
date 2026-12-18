@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Dump the database through a Fly proxy, encrypt it with age and upload it to the private
+# backup bucket, then delete backups older than BACKUP_RETENTION_DAYS. Any failure exits non-zero.
+# Fly Managed Postgres hosts only resolve inside Fly's private network, so the dump never connects
+# to the host in DATABASE_URL: `flyctl mpg proxy` opens a local port and pg_dump uses 127.0.0.1:<port>.
+#
+# Required env: DATABASE_URL (user, password and database name; its host and port are replaced),
+#               FLY_API_TOKEN, FLY_MPG_CLUSTER_ID, BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET,
+#               BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY (the backup-only bucket token)
+# Optional env: BACKUP_RETENTION_DAYS (default 30), BACKUP_PREFIX (default backup-), BACKUP_RECIPIENTS (default: recipients file)
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+recipients="${BACKUP_RECIPIENTS:-$here/backup-age-recipients.txt}"
+retention_days="${BACKUP_RETENTION_DAYS:-30}"
+prefix="${BACKUP_PREFIX:-backup-}"
+
+# env var -> GitHub secret that feeds it (see .github/workflows/backup.yml)
+declare -A secret_for=(
+  [DATABASE_URL]=BACKUP_DATABASE_URL
+  [FLY_API_TOKEN]="BACKUP_FLY_API_TOKEN (or FLY_API_TOKEN)"
+  [FLY_MPG_CLUSTER_ID]=BACKUP_FLY_MPG_CLUSTER_ID
+  [BACKUP_S3_ENDPOINT]=BACKUP_S3_ENDPOINT
+  [BACKUP_S3_BUCKET]=BACKUP_S3_BUCKET
+  [BACKUP_S3_ACCESS_KEY_ID]=BACKUP_S3_ACCESS_KEY_ID
+  [BACKUP_S3_SECRET_ACCESS_KEY]=BACKUP_S3_SECRET_ACCESS_KEY
+)
+for var in DATABASE_URL FLY_API_TOKEN FLY_MPG_CLUSTER_ID BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY; do
+  if [ -z "${!var:-}" ]; then
+    echo "backup: $var is empty; add the GitHub secret ${secret_for[$var]} (Settings, Secrets and variables, Actions)" >&2
+    exit 1
+  fi
+done
+export AWS_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"
+if ! [[ "$retention_days" =~ ^[1-9][0-9]*$ ]]; then
+  echo "backup: BACKUP_RETENTION_DAYS must be a positive integer, got '$retention_days'" >&2
+  exit 1
+fi
+grep -q "^age1" "$recipients" 2>/dev/null || { echo "backup: no age public key (a line starting with age1) in $recipients; see docs/backups.md" >&2; exit 1; }
+
+# R2 ignores the region but the aws cli needs one.
+export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
+s3() { aws --endpoint-url "$BACKUP_S3_ENDPOINT" "$@"; }
+
+tmp="$(mktemp -d)"
+proxy_pid=""
+cleanup() {
+  if [ -n "$proxy_pid" ]; then
+    kill "$proxy_pid" 2>/dev/null || true
+    wait "$proxy_pid" 2>/dev/null || true
+  fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# Open the tunnel and read the local port it prints.
+flyctl mpg proxy "$FLY_MPG_CLUSTER_ID" >"$tmp/proxy.log" 2>&1 &
+proxy_pid=$!
+port=""
+for _ in $(seq 1 "${BACKUP_PROXY_TRIES:-120}"); do
+  port="$(grep -oE '(127\.0\.0\.1|localhost|\[::1\]):[0-9]{4,5}' "$tmp/proxy.log" | head -n1 | grep -oE '[0-9]+$' || true)"
+  [ -z "$port" ] || break
+  if ! kill -0 "$proxy_pid" 2>/dev/null; then
+    echo "backup: the Fly proxy exited before it was ready. Its output:" >&2
+    cat "$tmp/proxy.log" >&2
+    echo "backup: if this is an authorization error, the Fly token may lack access to the cluster (a deploy token often does): add the GitHub secret BACKUP_FLY_API_TOKEN with a token that can reach cluster $FLY_MPG_CLUSTER_ID" >&2
+    exit 1
+  fi
+  sleep "${BACKUP_PROXY_POLL:-0.5}"
+done
+if [ -z "$port" ]; then
+  echo "backup: the Fly proxy did not report a local port in time. Its output:" >&2
+  cat "$tmp/proxy.log" >&2
+  exit 1
+fi
+
+# Keep user, password and database name from DATABASE_URL; point host and port at the proxy.
+if ! [[ "$DATABASE_URL" =~ ^(postgres(ql)?://)([^@/]*@)?[^/?]+(.*)$ ]]; then
+  echo "backup: BACKUP_DATABASE_URL is not a postgres:// URL" >&2
+  exit 1
+fi
+dump_url="${BASH_REMATCH[1]}${BASH_REMATCH[3]}127.0.0.1:${port}${BASH_REMATCH[4]}"
+
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+name="${prefix}${stamp}.dump.age"
+
+# Custom format dump, encrypted on the fly: plaintext never touches disk.
+# pg_dump must be at least the server's major version: on a "server version mismatch" set the
+# repository variable BACKUP_PG_MAJOR (the workflow installs that client; default 17).
+pg_dump --format=custom --no-owner --no-privileges "$dump_url" | age -R "$recipients" -o "$tmp/$name"
+[ -s "$tmp/$name" ] || { echo "backup: encrypted dump is empty" >&2; exit 1; }
+
+s3 s3 cp --only-show-errors "$tmp/$name" "s3://$BACKUP_S3_BUCKET/$name"
+echo "backup: uploaded $name ($(wc -c <"$tmp/$name") bytes)"
+
+# Retention: names carry the UTC date, so compare by name. The new backup is
+# newer than the cutoff and is never deleted.
+cutoff="$(date -u -d "-${retention_days} days" +%Y%m%d)"
+keys="$(s3 s3 ls "s3://$BACKUP_S3_BUCKET/$prefix" | awk '{print $NF}')"
+for key in $keys; do
+  case "$key" in
+    "$prefix"[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T*.dump.age) ;;
+    *) continue ;;
+  esac
+  day="${key#"$prefix"}"
+  day="${day%%T*}"
+  if [ "$((10#$day))" -lt "$((10#$cutoff))" ]; then
+    s3 s3 rm --only-show-errors "s3://$BACKUP_S3_BUCKET/$key"
+    echo "backup: deleted old backup $key"
+  fi
+done

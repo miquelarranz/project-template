@@ -7,6 +7,7 @@ _skip_if_exists:
   - README.md
   - CLAUDE.md
   - docs/
+  - scripts/backup-age-recipients.txt
 _message_after_copy: |
   Project "{{ name }}" created in {{ _copier_conf.dst_path }}.
   Managed files are refreshed with `copier update`; README.md, CLAUDE.md and docs/ are yours.
@@ -83,3 +84,8 @@ default_language:
     {% if default_language not in (languages.split(',') | map('trim') | list) %}
     The default language must be one of: {{ languages }}.
     {% endif %}
+
+backups:
+  type: bool
+  help: Add encrypted off-Fly backups (daily pg_dump, age-encrypted, to a private R2 bucket)?
+  default: false
