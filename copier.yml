@@ -51,3 +51,9 @@ cheap_fly:
   type: bool
   help: Low traffic? Use cheap Fly settings (stop when idle, zero machines minimum)
   default: false
+
+mcp:
+  type: bool
+  help: Add an MCP server package (packages/mcp) exposing the API to AI clients?
+  default: false
+  when: "{{ type == 'monorepo' }}"
