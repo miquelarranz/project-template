@@ -57,3 +57,29 @@ mcp:
   help: Add an MCP server package (packages/mcp) exposing the API to AI clients?
   default: false
   when: "{{ type == 'monorepo' }}"
+
+i18n:
+  type: bool
+  help: Language-prefixed routes (/en, /es)? Adds src/i18n and [lang] pages
+  default: false
+  when: "{{ type == 'web-app' }}"
+
+languages:
+  type: str
+  help: Languages, comma-separated two-letter codes
+  default: "en,es"
+  when: "{{ type == 'web-app' and i18n }}"
+  validator: >-
+    {% for l in languages.split(',') %}{% if not (l | trim | regex_search('^[a-z]{2}$')) %}
+    Invalid language "{{ l }}": use two-letter lowercase codes, for example "en,es".
+    {% endif %}{% endfor %}
+
+default_language:
+  type: str
+  help: Default language (where / redirects)
+  default: "{{ languages.split(',')[0] | trim }}"
+  when: "{{ type == 'web-app' and i18n }}"
+  validator: >-
+    {% if default_language not in (languages.split(',') | map('trim') | list) %}
+    The default language must be one of: {{ languages }}.
+    {% endif %}

@@ -1,0 +1,24 @@
+/** Languages the site is served in; each has a `/<lang>` route prefix. */
+export const locales = [{{ languages.split(",") | map("trim") | map("tojson") | join(", ") }}] as const;
+export type Locale = (typeof locales)[number];
+export const defaultLocale: Locale = {{ default_language | trim | tojson }};
+
+export function isLocale(value: string | undefined): value is Locale {
+  return (locales as readonly string[]).includes(value ?? "");
+}
+
+/** Where `/` goes. */
+export const rootRedirect = `/${defaultLocale}`;
+
+/** Validates the `[lang]` route parameter: unknown languages are a 404. */
+export function resolveLocale(param: string | undefined): Locale | null {
+  return isLocale(param) ? param : null;
+}
+
+/** The same page in another language: swaps the leading locale segment, keeps the rest and the query. */
+export function switchLocalePath(pathname: string, to: Locale, search = ""): string {
+  const segments = pathname === "/" ? [""] : pathname.split("/");
+  if (isLocale(segments[1])) segments[1] = to;
+  else segments.splice(1, 0, to);
+  return `${segments.join("/")}${search}`;
+}

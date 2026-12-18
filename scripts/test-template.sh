@@ -72,4 +72,15 @@ for f in src drizzle astro.config.mjs docker-compose.yml; do
   [ ! -e "mono/$f" ] || fail "monorepo got web-app file $f"
 done
 [ ! -e w-true/apps ] || fail "web-app got monorepo files"
+# 6. i18n module: only when asked, with the given languages and default
+[ ! -e w-true/src/i18n ] || fail "i18n files without i18n"
+[ ! -e "w-true/src/pages/[lang]" ] || fail "[lang] routes without i18n"
+[ ! -e w-true/src/pages/index.astro ] || fail "root redirect without i18n"
+copier copy "${D[@]}" --data type=web-app --data i18n=true --data languages=en,ca --data default_language=ca "$tmp/tpl" w-i18n >/dev/null
+grep -q 'defaultLocale: Locale = "ca"' w-i18n/src/i18n/i18n.ts || fail "default language"
+grep -q 'locales = \["en", "ca"\]' w-i18n/src/i18n/i18n.ts || fail "language list"
+[ -f "w-i18n/src/pages/[lang]/index.astro" ] && [ -f w-i18n/src/pages/index.astro ] && [ -f w-i18n/src/i18n/i18n.test.ts ] || fail "i18n files missing"
+! copier copy "${D[@]}" --data type=web-app --data i18n=true --data languages=en,es --data default_language=fr "$tmp/tpl" bad-i18n >/dev/null 2>&1 || fail "default outside languages accepted"
+copier copy "${D[@]}" --data type=monorepo --data i18n=true "$tmp/tpl" mono-i18n >/dev/null
+[ ! -e mono-i18n/src ] || fail "monorepo got i18n files"
 echo "all template tests passed"

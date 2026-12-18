@@ -2,9 +2,10 @@
 # Generate one variant of the template and run the generated project's checks.
 # Usage: scripts/check-variant.sh <type>
 set -euo pipefail
-type="${1:?usage: check-variant.sh <web-app|monorepo|monorepo-mcp>}"
+type="${1:?usage: check-variant.sh <web-app|web-app-i18n|monorepo|monorepo-mcp>}"
 data=(--data type="$type")
 if [ "$type" = monorepo-mcp ]; then data=(--data type=monorepo --data mcp=true); fi
+if [ "$type" = web-app-i18n ]; then data=(--data type=web-app --data i18n=true --data languages=en,es); fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$(mktemp -d)/demo-app"
 trap 'rm -rf "$(dirname "$out")"' EXIT

@@ -1,0 +1,29 @@
+---
+import { locales, resolveLocale } from "../../i18n/i18n";
+
+const locale = resolveLocale(Astro.params.lang);
+if (!locale) {
+  Astro.response.status = 404;
+}
+---
+<html lang={locale ?? "en"}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{locale ? "{{ name }}" : "Not found"}</title>
+  </head>
+  <body>
+    {
+      locale ? (
+        <main>
+          <h1>{locale}</h1>
+          <nav>
+            {locales.map((l) => <a href={`/${l}`}>{l}</a>)}
+          </nav>
+        </main>
+      ) : (
+        <main><h1>Page not found</h1></main>
+      )
+    }
+  </body>
+</html>
