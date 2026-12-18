@@ -1,0 +1,53 @@
+_min_copier_version: "9.4.0"
+_subdirectory: common
+# Only *.jinja files are rendered, so GitHub's ${{ }} syntax in workflows stays intact.
+_templates_suffix: .jinja
+# Once-only files: written on copy, never touched by `copier update`.
+_skip_if_exists:
+  - README.md
+  - CLAUDE.md
+  - docs/
+_message_after_copy: |
+  Project "{{ name }}" created in {{ _copier_conf.dst_path }}.
+  Managed files are refreshed with `copier update`; README.md, CLAUDE.md and docs/ are yours.
+
+type:
+  type: str
+  help: Project type
+  choices:
+    web-app: web-app
+    monorepo: monorepo
+  default: web-app
+
+name:
+  type: str
+  help: Project name (lowercase letters, digits and dashes)
+  validator: >-
+    {% if not (name | regex_search('^[a-z0-9]+(-[a-z0-9]+)*$')) %}
+    Invalid name "{{ name }}": use only lowercase letters, digits and dashes
+    (no leading, trailing or double dashes), for example "my-project".
+    {% endif %}
+
+description:
+  type: str
+  help: What is it, in a sentence (goes in README and CLAUDE.md)
+  default: "{{ name }}"
+
+app:
+  type: str
+  help: Hosting app name
+  default: "{{ name }}"
+  validator: >-
+    {% if not (app | regex_search('^[a-z0-9]+(-[a-z0-9]+)*$')) %}
+    Invalid app name "{{ app }}": use only lowercase letters, digits and dashes.
+    {% endif %}
+
+domain:
+  type: str
+  help: Public domain
+  default: "{{ app }}.fly.dev"
+
+cheap_fly:
+  type: bool
+  help: Low traffic? Use cheap Fly settings (stop when idle, zero machines minimum)
+  default: false

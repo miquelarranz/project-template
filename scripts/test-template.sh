@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Behaviour tests for the template itself (copy, update, validation, conflicts).
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+fail() { echo "FAIL: $*" >&2; exit 1; }
+cd "$tmp"
+
+# Work on a throwaway git copy so we can tag versions for `copier update`.
+cp -r "$root" tpl && cd tpl && rm -rf .git && git init -q -b main \
+  && git config user.email t@t && git config user.name t && git add -A && git commit -qm v1 && git tag v1.0.0
+cd "$tmp"
+D=(--defaults --trust --data name=demo --data description=Demo)
+
+# 1. copy, no leftover syntax
+copier copy "${D[@]}" "$tmp/tpl" proj >/dev/null
+! grep -rIn -e '{%' -e '{{ ' proj --exclude-dir=.git --exclude-dir=.github || fail "leftover syntax"
+grep -q 'name: Secret scan' proj/.github/workflows/secret-scan.yml || fail "workflow missing"
+
+# 2. invalid names refused with a message
+for bad in "Bad_Name" "-x" "a--b" "UPPER" "a b"; do
+  out="$(copier copy "${D[@]/name=demo/name=$bad}" "$tmp/tpl" "bad" 2>&1 || true)"
+  echo "$out" | grep -q 'lowercase letters, digits and dashes' || fail "name '$bad' not refused: $out"
+  [ ! -e bad ] || fail "dir created for '$bad'"
+done
+
+# 3. update: managed re-applied, once-only kept
+cd proj && git init -q -b main && git config user.email t@t && git config user.name t && git add -A && git commit -qm init
+echo "mine" > README.md; echo "# edited managed" >> biome.json
+git add -A && git commit -qm edit; cd ..
+(cd tpl && sed -i 's/"indentWidth": 2/"indentWidth": 4/' common/biome.json && echo "new" >> common/README.md.jinja \
+  && git add -A && git commit -qm v2 && git tag v2.0.0)
+(cd proj && copier update "${D[@]}" >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; exit 1; })
+grep -q '"indentWidth": 4' proj/biome.json || fail "managed file not updated"
+[ "$(cat proj/README.md)" = "mine" ] || fail "once-only README overwritten"
+
+# 4. existing non-empty dir: files not overwritten without --overwrite
+mkdir exist && echo keep > exist/README.md && echo keep > exist/biome.json
+copier copy --defaults --trust --data name=demo --data description=Demo "$tmp/tpl" exist >/dev/null 2>&1 || true
+[ "$(cat exist/README.md)" = keep ] || fail "README overwritten silently"
+[ "$(cat exist/biome.json)" = keep ] || fail "biome.json overwritten silently"
+echo "all template tests passed"
