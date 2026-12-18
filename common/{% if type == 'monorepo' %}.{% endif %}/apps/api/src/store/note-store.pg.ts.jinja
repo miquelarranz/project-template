@@ -1,0 +1,21 @@
+import type { Note } from "@{{ name }}/shared";
+import { asc } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { notes } from "../db/schema";
+import type { NoteStore } from "./note-store";
+
+export class PgNoteStore implements NoteStore {
+  constructor(private readonly db: Db) {}
+
+  async create(note: Note): Promise<Note> {
+    await this.db
+      .insert(notes)
+      .values({ id: note.id, title: note.title, createdAt: new Date(note.createdAt) });
+    return note;
+  }
+
+  async list(): Promise<Note[]> {
+    const rows = await this.db.select().from(notes).orderBy(asc(notes.createdAt));
+    return rows.map((r) => ({ id: r.id, title: r.title, createdAt: r.createdAt.toISOString() }));
+  }
+}

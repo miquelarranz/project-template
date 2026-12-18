@@ -17,6 +17,14 @@ copier copy "${D[@]}" "$tmp/tpl" proj >/dev/null
 ! grep -rIn -e '{%' -e '{{ ' proj --exclude-dir=.git --exclude-dir=.github || fail "leftover syntax"
 grep -q 'name: Secret scan' proj/.github/workflows/secret-scan.yml || fail "workflow missing"
 
+# 1b. the monorepo layer only appears for type=monorepo
+[ ! -e proj/apps ] || fail "monorepo layer in a web-app project"
+copier copy "${D[@]}" --data type=monorepo "$tmp/tpl" mono >/dev/null
+for f in apps/api/src/app.ts packages/shared/src/index.ts packages/core/src/index.ts pnpm-workspace.yaml turbo.json Dockerfile fly.toml .github/workflows/ci.yml; do
+  [ -f "mono/$f" ] || fail "monorepo layer missing $f"
+done
+grep -q '"name": "@demo/api"' mono/apps/api/package.json || fail "package scope not rendered"
+
 # 2. invalid names refused with a message
 for bad in "Bad_Name" "-x" "a--b" "UPPER" "a b"; do
   out="$(copier copy "${D[@]/name=demo/name=$bad}" "$tmp/tpl" "bad" 2>&1 || true)"

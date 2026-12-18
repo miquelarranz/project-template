@@ -1,0 +1,18 @@
+import { normalizeTitle } from "@{{ name }}/core";
+import type { CreateNote, Note } from "@{{ name }}/shared";
+import type { NoteStore } from "../store/note-store";
+
+/** The service layer: business rules, no HTTP and no SQL. */
+export function createNoteService(store: NoteStore, now: () => Date = () => new Date()) {
+  return {
+    create(input: CreateNote): Promise<Note> {
+      return store.create({
+        id: crypto.randomUUID(),
+        title: normalizeTitle(input.title),
+        createdAt: now().toISOString(),
+      });
+    },
+    list: () => store.list(),
+  };
+}
+export type NoteService = ReturnType<typeof createNoteService>;

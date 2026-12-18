@@ -34,7 +34,15 @@ Copying into an existing non-empty directory asks before overwriting each differ
 - `scripts/check-variant.sh <type>`: generates a variant and runs its lint, typecheck, test and build.
 - `.github/workflows/ci.yml`: runs both scripts; fails if any generated variant fails.
 
-Later tickets add the type layers and optional modules.
+- `common/{% if type == 'monorepo' %}.{% endif %}/`: the `monorepo` layer. Copier skips a path whose name renders empty, so this folder only exists for `type: monorepo`; when it renders to `.` its contents land at the project root.
+
+## Monorepo layer
+
+A pnpm and Turbo workspace: `apps/api` (Hono, Drizzle on Postgres; handlers → services → store), `packages/shared` (Zod schemas shared with clients), `packages/core` (pure logic). Root scripts: `lint`, `typecheck`, `test`, `build`, `dev`. One workspace: `pnpm --filter @<name>/api test`. It also brings a `Dockerfile`, `fly.toml` (the migrations run as the Fly `release_command`; a failing one aborts the deploy and the old version keeps serving) and a CI workflow with a Postgres service.
+
+A new project has no `pnpm-lock.yaml`: run `pnpm install` and commit it (the Dockerfile and CI install with `--frozen-lockfile`). The Postgres test in `apps/api` runs only when `DATABASE_URL` is set.
+
+Later tickets add the other type layer and optional modules.
 
 ## Develop
 

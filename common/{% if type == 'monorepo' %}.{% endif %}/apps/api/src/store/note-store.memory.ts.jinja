@@ -1,0 +1,15 @@
+import type { Note } from "@{{ name }}/shared";
+import type { NoteStore } from "./note-store";
+
+export class MemoryNoteStore implements NoteStore {
+  private readonly notes: Note[] = [];
+
+  async create(note: Note): Promise<Note> {
+    this.notes.push(note);
+    return note;
+  }
+
+  async list(): Promise<Note[]> {
+    return [...this.notes];
+  }
+}
