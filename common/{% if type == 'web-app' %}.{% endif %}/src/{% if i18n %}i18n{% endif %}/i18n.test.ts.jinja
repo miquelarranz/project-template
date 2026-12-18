@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import {
+  defaultLocale,
+  isLocale,
+  locales,
+  resolveLocale,
+  rootRedirect,
+  switchLocalePath,
+} from "./i18n";
+
+describe("i18n", () => {
+  it("redirects / to the default language", () => {
+    expect(rootRedirect).toBe(`/${defaultLocale}`);
+    expect(locales).toContain(defaultLocale);
+  });
+
+  it("accepts configured languages and rejects the rest (404)", () => {
+    for (const l of locales) expect(resolveLocale(l)).toBe(l);
+    expect(resolveLocale("xx")).toBeNull();
+    expect(resolveLocale(undefined)).toBeNull();
+    expect(isLocale("")).toBe(false);
+  });
+
+  it("switches the language segment of a path", () => {
+    const other = locales.find((l) => l !== defaultLocale) ?? defaultLocale;
+    expect(switchLocalePath(`/${defaultLocale}/a`, other, "?q=1")).toBe(`/${other}/a?q=1`);
+    expect(switchLocalePath("/", other)).toBe(`/${other}`);
+    expect(switchLocalePath("/a", other)).toBe(`/${other}/a`);
+  });
+});

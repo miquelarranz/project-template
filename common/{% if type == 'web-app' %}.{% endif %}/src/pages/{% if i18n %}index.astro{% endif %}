@@ -1,0 +1,5 @@
+---
+import { rootRedirect } from "../i18n/i18n";
+
+return Astro.redirect(rootRedirect);
+---

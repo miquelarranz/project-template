@@ -49,6 +49,10 @@ Optional module: `mcp` (asked only for `monorepo`, default off) adds `packages/m
 
 Astro SSR with Postgres (plain SQL migrations in `drizzle/`), a `Dockerfile` on `node:26-slim`, `fly.toml` and a CI workflow where `deploy` needs `check` and runs only on pushes to `main`. `cheap_fly` sets `auto_stop_machines` (`stop` or `off`) and `min_machines_running` (`0` or `1`). `pnpm-lock.yaml` is a template file: regenerate it in a generated project when dependencies change.
 
+## Optional modules
+
+- `i18n` (web-app only, asks `languages` and `default_language`): `src/i18n`, `src/pages/[lang]/` and a `/` redirect to the default language. An unknown prefix returns 404. With `i18n: false` none of these files exist.
+
 Later tickets add more optional modules.
 
 ## Develop
