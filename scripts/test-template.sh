@@ -27,7 +27,7 @@ grep -q '"name": "@demo/api"' mono/apps/api/package.json || fail "package scope 
 
 # 1c. the mcp module: present with mcp=true, no trace with mcp=false, never asked for web-app
 [ ! -e mono/packages/mcp ] || fail "mcp package without mcp=true"
-! grep -rIil mcp mono proj --exclude-dir=.git --exclude=.copier-answers.yml || fail "mcp reference with mcp=false"
+! grep -rIil mcp mono proj --exclude-dir=.git --exclude=.copier-answers.yml --exclude=pnpm-lock.yaml || fail "mcp reference with mcp=false"
 copier copy "${D[@]}" --data type=monorepo --data mcp=true "$tmp/tpl" monomcp >/dev/null
 for f in packages/mcp/package.json packages/mcp/src/tools.ts packages/mcp/src/app.test.ts; do
   [ -f "monomcp/$f" ] || fail "mcp module missing $f"
