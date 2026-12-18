@@ -57,4 +57,19 @@ mkdir exist && echo keep > exist/README.md && echo keep > exist/biome.json
 copier copy --defaults --trust --data name=demo --data description=Demo "$tmp/tpl" exist >/dev/null 2>&1 || true
 [ "$(cat exist/README.md)" = keep ] || fail "README overwritten silently"
 [ "$(cat exist/biome.json)" = keep ] || fail "biome.json overwritten silently"
+# 5. web-app layer: cheap_fly mapping, monorepo gets no web files, deploy only after check on main
+for pair in "true:stop:0" "false:off:1"; do
+  IFS=: read -r cheap stop min <<<"$pair"
+  copier copy "${D[@]}" --data type=web-app --data cheap_fly=$cheap "$tmp/tpl" "w-$cheap" >/dev/null
+  grep -q "auto_stop_machines = \"$stop\"" "w-$cheap/fly.toml" || fail "cheap_fly=$cheap: auto_stop_machines"
+  grep -q "min_machines_running = $min" "w-$cheap/fly.toml" || fail "cheap_fly=$cheap: min_machines_running"
+done
+grep -q 'needs: check' w-true/.github/workflows/ci.yml || fail "deploy must need check"
+grep -q "github.ref == 'refs/heads/main'" w-true/.github/workflows/ci.yml || fail "deploy must be main only"
+grep -q 'node:26-slim' w-true/Dockerfile || fail "Dockerfile base image"
+[ -f w-true/pnpm-lock.yaml ] || fail "lockfile missing"
+for f in src drizzle astro.config.mjs docker-compose.yml; do
+  [ ! -e "mono/$f" ] || fail "monorepo got web-app file $f"
+done
+[ ! -e w-true/apps ] || fail "web-app got monorepo files"
 echo "all template tests passed"

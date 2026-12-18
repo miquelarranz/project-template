@@ -34,6 +34,7 @@ Copying into an existing non-empty directory asks before overwriting each differ
 - `scripts/check-variant.sh <type>`: generates a variant and runs its lint, typecheck, test and build.
 - `.github/workflows/ci.yml`: runs both scripts; fails if any generated variant fails.
 
+- `common/{% if type == 'web-app' %}.{% endif %}/`: the `web-app` layer (Astro SSR, Postgres, Fly), same mechanism.
 - `common/{% if type == 'monorepo' %}.{% endif %}/`: the `monorepo` layer. Copier skips a path whose name renders empty, so this folder only exists for `type: monorepo`; when it renders to `.` its contents land at the project root.
 
 ## Monorepo layer
@@ -44,7 +45,11 @@ A new project has no `pnpm-lock.yaml`: run `pnpm install` and commit it (the Doc
 
 Optional module: `mcp` (asked only for `monorepo`, default off) adds `packages/mcp`, an MCP server over the API: `POST /mcp` lists one example tool, `list_notes`. Auth is not included; `docs/architecture.md` says how to add it. Check it with `scripts/check-variant.sh monorepo-mcp`.
 
-Later tickets add the other type layer and more optional modules.
+## Web-app layer
+
+Astro SSR with Postgres (plain SQL migrations in `drizzle/`), a `Dockerfile` on `node:26-slim`, `fly.toml` and a CI workflow where `deploy` needs `check` and runs only on pushes to `main`. `cheap_fly` sets `auto_stop_machines` (`stop` or `off`) and `min_machines_running` (`0` or `1`). `pnpm-lock.yaml` is a template file: regenerate it in a generated project when dependencies change.
+
+Later tickets add more optional modules.
 
 ## Develop
 
