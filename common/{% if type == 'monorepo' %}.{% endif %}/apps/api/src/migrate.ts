@@ -13,7 +13,7 @@ export async function runMigrations(databaseUrl: string): Promise<void> {
   }
 }
 
-// The Fly release command. A failure exits non-zero, which aborts the deploy and leaves the
+// The release command. A failure exits non-zero, which aborts the deploy and leaves the
 // running version serving.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const url = process.env.DATABASE_URL;

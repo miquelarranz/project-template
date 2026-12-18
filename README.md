@@ -9,7 +9,7 @@ pipx install copier
 copier copy gh:miquelarranz/project-template my-project
 ```
 
-It asks for `type` (`web-app` or `monorepo`), `mcp` (monorepo only), `name` (lowercase letters, digits and dashes; anything else is refused), `description`, `app`, `domain`, `cheap_fly` and `backups`. Answers are saved in `.copier-answers.yml`.
+It asks for `type` (`web-app` or `monorepo`), `mcp` (monorepo only), `name` (lowercase letters, digits and dashes; anything else is refused), `description`, `hosting` (`fly` or `none`) and, for `fly`, `app`, `domain`, `cheap_fly` and `backups`. With `hosting: none` there is no `fly.toml`, no deploy job and no Fly mention. Answers are saved in `.copier-answers.yml`.
 
 Update an existing project later (it must be a git repo with a clean tree):
 

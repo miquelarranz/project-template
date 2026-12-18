@@ -106,4 +106,15 @@ for f in scripts/backup-db.sh scripts/restore-db.sh .github/workflows/backup.yml
 copier copy "${D[@]}" --data type=monorepo --data backups=true "$tmp/tpl" bk-mono >/dev/null
 for f in "${BK[@]}"; do [ -e "bk-mono/$f" ] || fail "monorepo backups=yes missing $f"; done
 grep -q "backups.md" bk-mono/docs/deploy.md || fail "monorepo deploy.md must mention backups"
+
+# 8. hosting: none removes everything Fly, hosting: fly keeps it
+for t in web-app monorepo; do
+  copier copy "${D[@]}" --data type=$t --data hosting=none "$tmp/tpl" "n-$t" >/dev/null
+  [ ! -e "n-$t/fly.toml" ] || fail "$t hosting=none: fly.toml present"
+  ! grep -rIniE 'fly|deploy:' "n-$t" --exclude-dir=.git --exclude=pnpm-lock.yaml --exclude=.copier-answers.yml | grep -v 'docs/deploy.md' || fail "$t hosting=none: Fly mention"
+  grep -q 'not deployed' "n-$t/docs/deploy.md" || fail "$t hosting=none: deploy.md"
+  ! grep -q 'deploy' "n-$t/.github/workflows/ci.yml" || fail "$t hosting=none: deploy job"
+done
+[ -f mono/fly.toml ] && [ -f w-true/fly.toml ] || fail "hosting=fly lost fly.toml"
+grep -q 'fly-access-token' w-true/.gitleaks.toml || fail "fly gitleaks rule lost"
 echo "all template tests passed"

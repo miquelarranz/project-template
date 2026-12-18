@@ -1,6 +1,6 @@
 # Deploy
 
-{{ name }} uses the app name `{{ app }}` and the domain `{{ domain }}`.{% if cheap_fly %} Low traffic: machines stop when idle and the minimum is zero.{% endif %}
+{% if hosting == 'fly' %}{{ name }} uses the app name `{{ app }}` and the domain `{{ domain }}`.{% if cheap_fly %} Low traffic: machines stop when idle and the minimum is zero.{% endif %}
 {% if type == 'web-app' %}
 
 ## How a deploy happens
@@ -40,4 +40,19 @@ Document here how a deploy happens, the one-time setup, the acceptance checks an
 ## Backups
 
 {% if backups %}Encrypted off-Fly backups run daily from GitHub Actions to a private R2 bucket, in addition to Fly's own. See [backups](backups.md) for setup and restore, and ADR 0002.{% else %}Fly's own backups are the only copy of the database. There are no off-Fly backups; see ADR 0002 for how to add them.{% endif %}
+{% endif %}
+{% else %}
+{{ name }} is not deployed by this template: there is no deploy job and no hosting config.
+
+## How it is run
+
+Document here how {{ name }} is run: where it executes, who runs it, and with which configuration.
+
+## Setup
+
+Document the one-time setup (accounts, credentials, environment variables). Keep secrets out of the repo.
+
+## Checks and rollback
+
+Document how to tell it is working and how to go back to a known good version.
 {% endif %}

@@ -34,9 +34,18 @@ description:
   help: What is it, in a sentence (goes in README and CLAUDE.md)
   default: "{{ name }}"
 
+hosting:
+  type: str
+  help: Where is it hosted?
+  choices:
+    fly: fly
+    none: none
+  default: fly
+
 app:
   type: str
   help: Hosting app name
+  when: "{{ hosting == 'fly' }}"
   default: "{{ name }}"
   validator: >-
     {% if not (app | regex_search('^[a-z0-9]+(-[a-z0-9]+)*$')) %}
@@ -46,11 +55,13 @@ app:
 domain:
   type: str
   help: Public domain
+  when: "{{ hosting == 'fly' }}"
   default: "{{ app }}.fly.dev"
 
 cheap_fly:
   type: bool
   help: Low traffic? Use cheap Fly settings (stop when idle, zero machines minimum)
+  when: "{{ hosting == 'fly' }}"
   default: false
 
 mcp:
