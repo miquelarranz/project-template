@@ -1,13 +1,26 @@
-# One image for the API process. Plain Docker, nothing host-specific:
-# configuration comes from environment variables.
-FROM node:26-slim
-ENV PNPM_HOME=/pnpm NODE_ENV=production
+# One image: the API process, which also serves the built web app.
+# Plain Docker, nothing host-specific: configuration comes from environment variables.
+FROM node:26-slim AS base
+ENV PNPM_HOME=/pnpm
 # Node 25+ no longer bundles corepack, so install pnpm directly.
 RUN npm install -g pnpm@9.15.9
 WORKDIR /app
 
+# Build the web app.
+FROM base AS web-build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/
+RUN pnpm install --frozen-lockfile --filter @{{ name }}/web... --ignore-scripts
+COPY tsconfig.base.json ./
+COPY apps/web apps/web
+RUN pnpm --filter @{{ name }}/web build
+
+FROM base
+ENV NODE_ENV=production
+
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
 COPY packages/shared/package.json packages/shared/
 # Dev dependencies are needed too: the workspace packages are TypeScript run by tsx.
@@ -17,6 +30,7 @@ COPY tsconfig.base.json ./
 COPY apps/api apps/api
 COPY packages/core packages/core
 COPY packages/shared packages/shared
+COPY --from=web-build /app/apps/web/dist apps/web/dist
 
 USER node
 WORKDIR /app/apps/api

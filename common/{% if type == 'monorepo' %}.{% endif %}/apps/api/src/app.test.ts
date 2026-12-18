@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { createNoteService } from "./services/notes";
@@ -43,5 +46,18 @@ describe("api", () => {
   it("answers 400 for a body that is not JSON", async () => {
     const res = await app().request("/notes", { method: "POST", body: "nope" });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("web app", () => {
+  const dir = mkdtempSync(join(tmpdir(), "web-"));
+  writeFileSync(join(dir, "index.html"), "<html>home</html>");
+  const webApp = () => createApp(createNoteService(new MemoryNoteStore()), { webRoot: dir });
+
+  it("serves the entry page and keeps the API routes", async () => {
+    const a = webApp();
+    expect(await (await a.request("/")).text()).toContain("home");
+    expect(await (await a.request("/some/page")).text()).toContain("home");
+    expect(await (await a.request("/health")).json()).toEqual({ status: "ok" });
   });
 });
