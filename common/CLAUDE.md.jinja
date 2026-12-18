@@ -1,0 +1,25 @@
+# {{ name }}
+
+{{ description }} Project type: `{{ type }}`. See `README.md` for the overview.
+
+## Layout
+
+- `docs/`: index in `docs/README.md`; architecture, local development, deploy and decision records
+
+## Conventions
+
+- Biome is the only linter and formatter (`biome.json`).
+- All file names are kebab-case. Biome enforces it.
+- Tests are required and written first, including failure paths.
+- Conventional commits: `feat(scope): lowercase description`.
+- Needs Node 26 (`.nvmrc`).
+
+## Definition of done
+
+Acceptance criteria met, lint, typecheck, tests and build green, docs updated (README and this file).
+
+## Do not
+
+- Commit secrets (gitleaks scans every PR).
+- Skip or disable checks to get green.
+- Hand-edit template-managed files (`biome.json`, `.gitleaks.toml`, `.nvmrc`, `.gitignore`, `.github/workflows/secret-scan.yml`); change them in project-template and run `copier update`.
