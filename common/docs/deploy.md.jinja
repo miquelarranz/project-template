@@ -1,5 +1,35 @@
 # Deploy
 
 {{ name }} uses the app name `{{ app }}` and the domain `{{ domain }}`.{% if cheap_fly %} Low traffic: machines stop when idle and the minimum is zero.{% endif %}
+{% if type == 'web-app' %}
+
+## How a deploy happens
+
+{{ name }} runs on Fly.io as one app (`{{ app }}`, region `ams`). `fly.toml` is the only Fly-specific file. Secrets such as `DATABASE_URL` are set with `fly secrets set`, never in the repo.
+
+A push to `main` runs the `deploy` job in `.github/workflows/ci.yml`. It has `needs: check`, so it runs only after every check passes, and never on pull requests. It runs `flyctl deploy --remote-only`.
+
+`fly.toml` sets a release command (`src/server/migrate.ts`). It runs in a temporary Machine before the new version replaces the old one. If the migration fails, the deploy aborts and the old version keeps serving. The new Machine must also pass `GET /health` before it takes traffic.
+
+## One-time setup
+
+1. Log in: `fly auth login` and `gh auth login`.
+2. Create the app: `fly apps create {{ app }}`.
+3. Create a Postgres database and set the secret: `fly secrets set DATABASE_URL=... -a {{ app }}`.
+4. First deploy: `fly deploy`.
+5. Domain: `fly certs add {{ domain }} -a {{ app }}`, create the DNS records it prints, and wait until `fly certs check {{ domain }} -a {{ app }}` says the certificate is issued.
+6. CI token: `fly tokens create deploy -a {{ app }}`, saved as the GitHub secret `FLY_API_TOKEN`.
+
+## Acceptance checks
+
+- `curl -i https://{{ domain }}/health` returns 200 with `{"status":"ok"}`.
+- `curl -i http://{{ domain }}/health` redirects to `https://`.
+- `git grep` finds no secret in the repo, and `fly.toml` holds only non-secret values.
+
+## Rollback
+
+A failed migration or health check leaves the running version up. After a bad release: `fly releases -a {{ app }} --image`, then `fly deploy --image <last good image>`. Migrations are not rolled back; write a forward migration if the schema must change.
+{% else %}
 
 Document here how a deploy happens, the one-time setup, the acceptance checks and how to roll back.
+{% endif %}

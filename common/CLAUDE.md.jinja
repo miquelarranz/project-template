@@ -23,3 +23,9 @@ Acceptance criteria met, lint, typecheck, tests and build green, docs updated (R
 - Commit secrets (gitleaks scans every PR).
 - Skip or disable checks to get green.
 - Hand-edit template-managed files (`biome.json`, `.gitleaks.toml`, `.nvmrc`, `.gitignore`, `.github/workflows/secret-scan.yml`); change them in project-template and run `copier update`.
+{% if type == 'web-app' %}
+
+## Web app
+
+Astro SSR (`src/pages`, HTTP handlers in `src/server/handlers`), Postgres through plain SQL migrations in `drizzle/`, deployed to Fly (`fly.toml`, `Dockerfile`). Configuration comes from environment variables only (`src/server/config.ts`).
+{% endif %}
