@@ -1,0 +1,24 @@
+# One image for the API process. Plain Docker, nothing host-specific:
+# configuration comes from environment variables.
+FROM node:26-slim
+ENV PNPM_HOME=/pnpm NODE_ENV=production
+# Node 25+ no longer bundles corepack, so install pnpm directly.
+RUN npm install -g pnpm@9.15.9
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY packages/core/package.json packages/core/
+COPY packages/shared/package.json packages/shared/
+# Dev dependencies are needed too: the workspace packages are TypeScript run by tsx.
+RUN pnpm install --frozen-lockfile --filter @{{ name }}/api... --prod=false --ignore-scripts
+
+COPY tsconfig.base.json ./
+COPY apps/api apps/api
+COPY packages/core packages/core
+COPY packages/shared packages/shared
+
+USER node
+WORKDIR /app/apps/api
+EXPOSE 3000
+CMD ["node_modules/.bin/tsx", "src/server.ts"]

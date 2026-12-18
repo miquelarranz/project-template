@@ -24,6 +24,9 @@ cd "$out"
 git init -q && git add -A
 run() { if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts?.['$1']?0:1)"; then pnpm run "$1"; else echo "skip $1 (no script)"; fi; }
 npx --yes @biomejs/biome@2 check --no-errors-on-unmatched .
-if [ -f package.json ]; then pnpm install --frozen-lockfile; fi
+if [ -f package.json ]; then
+  # A fresh project has no lockfile yet; once it has one, the install must match it.
+  if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install; fi
+fi
 for s in lint typecheck test build; do run "$s"; done
 echo "variant $type OK"

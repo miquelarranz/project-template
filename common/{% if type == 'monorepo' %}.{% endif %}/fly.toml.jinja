@@ -1,0 +1,41 @@
+# The only Fly-specific file. See docs/deploy.md.
+# `app` is the name chosen at first deploy (`fly apps create`).
+app = "{{ app }}"
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "3000"
+  BASE_URL = "https://{{ domain }}"
+
+[deploy]
+  # Runs in a temporary Machine before the new version replaces the old one.
+  # If it fails, the deploy aborts and the running version stays up.
+  release_command = "node_modules/.bin/tsx src/migrate.ts"
+  strategy = "rolling"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+{%- if cheap_fly %}
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+{%- else %}
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+{%- endif %}
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

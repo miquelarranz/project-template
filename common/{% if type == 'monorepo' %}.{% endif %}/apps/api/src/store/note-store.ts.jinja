@@ -1,0 +1,7 @@
+import type { Note } from "@{{ name }}/shared";
+
+/** The store layer: the only code that knows where notes live. */
+export interface NoteStore {
+  create(note: Note): Promise<Note>;
+  list(): Promise<Note[]>;
+}

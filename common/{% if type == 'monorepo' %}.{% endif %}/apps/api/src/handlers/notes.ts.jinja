@@ -1,0 +1,20 @@
+import { createNoteSchema } from "@{{ name }}/shared";
+import { Hono } from "hono";
+import type { NoteService } from "../services/notes";
+import { validationError } from "./errors";
+
+/** The handler layer: HTTP in, HTTP out. Validation uses the schema from `@{{ name }}/shared`. */
+export function notesRoutes(service: NoteService): Hono {
+  const app = new Hono();
+
+  app.get("/", async (c) => c.json(await service.list()));
+
+  app.post("/", async (c) => {
+    const body = await c.req.json().catch(() => undefined);
+    const parsed = createNoteSchema.safeParse(body);
+    if (!parsed.success) return c.json(validationError(parsed.error), 400);
+    return c.json(await service.create(parsed.data), 201);
+  });
+
+  return app;
+}
