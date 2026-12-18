@@ -2,13 +2,15 @@
 # Generate one variant of the template and run the generated project's checks.
 # Usage: scripts/check-variant.sh <type>
 set -euo pipefail
-type="${1:?usage: check-variant.sh <web-app|monorepo>}"
+type="${1:?usage: check-variant.sh <web-app|monorepo|monorepo-mcp>}"
+data=(--data type="$type")
+if [ "$type" = monorepo-mcp ]; then data=(--data type=monorepo --data mcp=true); fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$(mktemp -d)/demo-app"
 trap 'rm -rf "$(dirname "$out")"' EXIT
 
 copier copy --defaults --trust --vcs-ref=HEAD \
-  --data type="$type" --data name=demo-app --data description="A demo." \
+  "${data[@]}" --data name=demo-app --data description="A demo." \
   "$root" "$out"
 
 if grep -rIn -e '{{' -e '{%' "$out" --exclude-dir=.git --exclude-dir=.github --exclude='.copier-answers.yml'; then

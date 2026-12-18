@@ -1,0 +1,30 @@
+import { type Note, noteSchema } from "@{{ name }}/shared";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+
+/** Reads the API over HTTP. `fetch` is injectable so tests need no network. */
+export type Fetch = (url: string) => Promise<Response>;
+
+export async function listNotes(apiUrl: string, fetchFn: Fetch): Promise<Note[]> {
+  const res = await fetchFn(`${apiUrl}/notes`);
+  if (!res.ok) throw new Error(`API answered ${res.status}`);
+  return z.array(noteSchema).parse(await res.json());
+}
+
+/**
+ * The MCP server. It has one example tool, `list_notes`; add yours with `registerTool`.
+ * Auth is not included: see docs/architecture.md before exposing this publicly.
+ */
+export function createMcpServer(apiUrl: string, fetchFn: Fetch = fetch): McpServer {
+  const server = new McpServer({ name: "{{ name }}", version: "0.0.0" });
+  server.registerTool("list_notes", { description: "List all notes from the API." }, async () => {
+    try {
+      const notes = await listNotes(apiUrl, fetchFn);
+      return { content: [{ type: "text", text: JSON.stringify(notes) }] };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "unknown error";
+      return { isError: true, content: [{ type: "text", text: message }] };
+    }
+  });
+  return server;
+}

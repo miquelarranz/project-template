@@ -3,3 +3,9 @@
 Needs Node 26 (`.nvmrc`).
 
 Run the checks before every push: lint, typecheck, test and build. Biome (`biome.json`) is the only linter and formatter.
+{%- if type == 'monorepo' and mcp %}
+
+## MCP server
+
+`pnpm dev` also starts `packages/mcp` on port 3001. Try it with the MCP Inspector: `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3001/mcp` (streamable HTTP).
+{%- endif %}

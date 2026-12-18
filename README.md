@@ -9,7 +9,7 @@ pipx install copier
 copier copy gh:miquelarranz/project-template my-project
 ```
 
-It asks for `type` (`web-app` or `monorepo`), `name` (lowercase letters, digits and dashes; anything else is refused), `description`, `app`, `domain` and `cheap_fly`. Answers are saved in `.copier-answers.yml`.
+It asks for `type` (`web-app` or `monorepo`), `mcp` (monorepo only), `name` (lowercase letters, digits and dashes; anything else is refused), `description`, `app`, `domain` and `cheap_fly`. Answers are saved in `.copier-answers.yml`.
 
 Update an existing project later (it must be a git repo with a clean tree):
 
@@ -42,7 +42,9 @@ A pnpm and Turbo workspace: `apps/api` (Hono, Drizzle on Postgres; handlers → 
 
 A new project has no `pnpm-lock.yaml`: run `pnpm install` and commit it (the Dockerfile and CI install with `--frozen-lockfile`). The Postgres test in `apps/api` runs only when `DATABASE_URL` is set.
 
-Later tickets add the other type layer and optional modules.
+Optional module: `mcp` (asked only for `monorepo`, default off) adds `packages/mcp`, an MCP server over the API: `POST /mcp` lists one example tool, `list_notes`. Auth is not included; `docs/architecture.md` says how to add it. Check it with `scripts/check-variant.sh monorepo-mcp`.
+
+Later tickets add the other type layer and more optional modules.
 
 ## Develop
 

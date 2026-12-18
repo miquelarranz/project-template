@@ -25,6 +25,16 @@ for f in apps/api/src/app.ts packages/shared/src/index.ts packages/core/src/inde
 done
 grep -q '"name": "@demo/api"' mono/apps/api/package.json || fail "package scope not rendered"
 
+# 1c. the mcp module: present with mcp=true, no trace with mcp=false, never asked for web-app
+[ ! -e mono/packages/mcp ] || fail "mcp package without mcp=true"
+! grep -rIil mcp mono proj --exclude-dir=.git --exclude=.copier-answers.yml || fail "mcp reference with mcp=false"
+copier copy "${D[@]}" --data type=monorepo --data mcp=true "$tmp/tpl" monomcp >/dev/null
+for f in packages/mcp/package.json packages/mcp/src/tools.ts packages/mcp/src/app.test.ts; do
+  [ -f "monomcp/$f" ] || fail "mcp module missing $f"
+done
+grep -q '"name": "@demo/mcp"' monomcp/packages/mcp/package.json || fail "mcp scope not rendered"
+grep -q 'packages/mcp' monomcp/docs/architecture.md || fail "mcp docs missing"
+
 # 2. invalid names refused with a message
 for bad in "Bad_Name" "-x" "a--b" "UPPER" "a b"; do
   out="$(copier copy "${D[@]/name=demo/name=$bad}" "$tmp/tpl" "bad" 2>&1 || true)"
