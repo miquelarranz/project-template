@@ -149,4 +149,20 @@ grep -q 'postgres:15' pg15/docker-compose.yml && grep -q 'postgres:15' pg15/.git
 ! grep -q tailwindDirectives proj/biome.json || fail "tailwind directives without tailwind"
 copier copy "${D[@]}" --data tailwind=true "$tmp/tpl" tw >/dev/null
 grep -q '"tailwindDirectives": true' tw/biome.json || fail "tailwind biome option missing"
+# README standard check: passes on a fresh project, fails on drift
+copier copy "${D[@]}" "$tmp/tpl" chk >/dev/null
+node chk/scripts/check-readme.mjs chk/README.md >/dev/null || fail "fresh README fails the check"
+node mono/scripts/check-readme.mjs mono/README.md >/dev/null || fail "fresh monorepo README fails the check"
+[ -f exist/scripts/check-readme.mjs ] || fail "check script missing in adopted dir"
+mkdir -p rd && R=rd/README.md
+cp "$tmp/tpl/common/README.md.jinja" rd/t.md; sed -e 's/{{ name }}/demo/g' -e 's/{{ description }}/Demo/' -e 's/{{ type }}/web-app/' rd/t.md > "$R"
+node chk/scripts/check-readme.mjs "$R" >/dev/null || fail "rendered README fails the check"
+grep -v '^## Decisions' "$R" > rd/missing.md
+! node chk/scripts/check-readme.mjs rd/missing.md >/dev/null 2>&1 || fail "missing heading accepted"
+sed -e 's/^## Features/## TMP/' -e 's/^## Quick start/## Features/' -e 's/^## TMP/## Quick start/' "$R" > rd/order.md
+! node chk/scripts/check-readme.mjs rd/order.md >/dev/null 2>&1 || fail "out-of-order headings accepted"
+printf '\n## Layout\n\nx\n' | cat "$R" - > rd/layout.md
+! node chk/scripts/check-readme.mjs rd/layout.md >/dev/null 2>&1 || fail "top-level Layout accepted"
+grep -v '^!\[' "$R" > rd/noshot.md
+! node chk/scripts/check-readme.mjs rd/noshot.md >/dev/null 2>&1 || fail "missing screenshot accepted"
 echo "all template tests passed"
