@@ -99,4 +99,5 @@ default_language:
 backups:
   type: bool
   help: Add encrypted off-Fly backups (daily pg_dump, age-encrypted, to a private R2 bucket)?
+  when: "{{ hosting == 'fly' }}"
   default: false
