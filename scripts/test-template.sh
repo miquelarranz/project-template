@@ -19,7 +19,7 @@ grep -q 'name: Secret scan' proj/.github/workflows/secret-scan.yml || fail "work
 
 # 1b. the monorepo layer only appears for type=monorepo
 [ ! -e proj/apps ] || fail "monorepo layer in a web-app project"
-copier copy "${D[@]}" --data type=monorepo "$tmp/tpl" mono >/dev/null
+copier copy "${D[@]}" --data type=monorepo --data example_app=true "$tmp/tpl" mono >/dev/null
 for f in apps/api/src/app.ts packages/shared/src/index.ts packages/core/src/index.ts pnpm-workspace.yaml turbo.json Dockerfile fly.toml .github/workflows/ci.yml; do
   [ -f "mono/$f" ] || fail "monorepo layer missing $f"
 done
@@ -28,7 +28,7 @@ grep -q '"name": "@demo/api"' mono/apps/api/package.json || fail "package scope 
 # 1c. the mcp module: present with mcp=true, no trace with mcp=false, never asked for web-app
 [ ! -e mono/packages/mcp ] || fail "mcp package without mcp=true"
 ! grep -rIil mcp mono proj --exclude-dir=.git --exclude=.copier-answers.yml --exclude=pnpm-lock.yaml || fail "mcp reference with mcp=false"
-copier copy "${D[@]}" --data type=monorepo --data mcp=true "$tmp/tpl" monomcp >/dev/null
+copier copy "${D[@]}" --data type=monorepo --data example_app=true --data mcp=true "$tmp/tpl" monomcp >/dev/null
 for f in packages/mcp/package.json packages/mcp/src/tools.ts packages/mcp/src/app.test.ts; do
   [ -f "monomcp/$f" ] || fail "mcp module missing $f"
 done
@@ -46,7 +46,7 @@ done
 cd proj && git init -q -b main && git config user.email t@t && git config user.name t && git add -A && git commit -qm init
 echo "mine" > README.md; echo "# edited managed" >> biome.json
 git add -A && git commit -qm edit; cd ..
-(cd tpl && sed -i 's/"indentWidth": 2/"indentWidth": 4/' common/biome.json && echo "new" >> common/README.md.jinja \
+(cd tpl && sed -i 's/"indentWidth": 2/"indentWidth": 4/' common/biome.json.jinja && echo "new" >> common/README.md.jinja \
   && git add -A && git commit -qm v2 && git tag v2.0.0)
 (cd proj && copier update "${D[@]}" >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; exit 1; })
 grep -q '"indentWidth": 4' proj/biome.json || fail "managed file not updated"
@@ -117,4 +117,36 @@ for t in web-app monorepo; do
 done
 [ -f mono/fly.toml ] && [ -f w-true/fly.toml ] || fail "hosting=fly lost fly.toml"
 grep -q 'fly-access-token' w-true/.gitleaks.toml || fail "fly gitleaks rule lost"
+# 9. safe adoption: example_app, ADR numbering, postgres version, tailwind
+NOTES=(apps/api/src/handlers/notes.ts apps/api/src/services/notes.ts apps/api/src/store/note-store.ts apps/api/drizzle/0000_create_notes.sql packages/shared/src/index.test.ts)
+[ ! -e mono-bare ] || fail "stale dir"
+copier copy "${D[@]}" --data type=monorepo "$tmp/tpl" mono-bare >/dev/null
+for f in "${NOTES[@]}"; do [ ! -e "mono-bare/$f" ] || fail "example_app=false generated $f"; done
+! grep -rIl -e '/notes' -e 'NoteStore' -e 'createNote' -e 'noteSchema' -e 'create_notes' mono-bare --exclude-dir=.git --exclude=.copier-answers.yml || fail "notes reference with example_app=false"
+[ -f mono-bare/apps/api/drizzle/meta/_journal.json ] || fail "journal missing without example app"
+for f in "${NOTES[@]}"; do [ -e "mono/$f" ] || fail "example_app=true missing $f"; done
+# a second update is a no-op, and update never adds the sample app
+(cd mono-bare && git init -q -b main && git config user.email t@t && git config user.name t && git add -A && git commit -qm init \
+  && copier update "${D[@]}" --vcs-ref=HEAD >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; exit 1; })
+[ -z "$(cd mono-bare && git status --porcelain)" ] || fail "second copier update changed files: $(cd mono-bare && git status --porcelain)"
+# ADR numbering: an adopter with ADRs gets no duplicate numbers
+mkdir -p adopt/docs/decisions && echo "# 0001: mine" > adopt/docs/decisions/0001-mine.md && echo "# 0002: mine" > adopt/docs/decisions/0002-mine.md
+copier copy "${D[@]}" --data adr_start=3 "$tmp/tpl" adopt >/dev/null
+[ -f adopt/docs/decisions/0003-start-from-project-template.md ] && [ -f adopt/docs/decisions/0004-database-backups.md ] || fail "ADRs not renumbered"
+[ -z "$(ls adopt/docs/decisions | grep -E '^000[12]-' | grep -v mine)" ] || fail "template ADR collides with 0001/0002"
+grep -q 'ADR 0004' adopt/docs/deploy.md || fail "deploy.md ADR reference not renumbered"
+copier copy "${D[@]}" --data template_adrs=false "$tmp/tpl" no-adr >/dev/null
+[ -z "$(ls no-adr/docs/decisions | grep -E '^[0-9]{4}-')" ] || fail "template_adrs=false generated ADRs"
+! grep -rIn 'ADR 0' no-adr --exclude-dir=.git || fail "dangling ADR reference"
+! copier copy "${D[@]}" --data adr_start=0 "$tmp/tpl" bad-adr >/dev/null 2>&1 || fail "adr_start=0 accepted"
+# postgres version reaches compose and CI; defaults keep today's values
+grep -q 'postgres:16' proj/docker-compose.yml && grep -q 'postgres:16' proj/.github/workflows/ci.yml || fail "web-app default postgres is not 16"
+grep -q 'postgres:17' mono/.github/workflows/ci.yml || fail "monorepo default postgres is not 17"
+copier copy "${D[@]}" --data postgres_version=15 "$tmp/tpl" pg15 >/dev/null
+grep -q 'postgres:15' pg15/docker-compose.yml && grep -q 'postgres:15' pg15/.github/workflows/ci.yml || fail "postgres_version not applied"
+! copier copy "${D[@]}" --data postgres_version=abc "$tmp/tpl" bad-pg >/dev/null 2>&1 || fail "bad postgres version accepted"
+# tailwind-aware biome.json
+! grep -q tailwindDirectives proj/biome.json || fail "tailwind directives without tailwind"
+copier copy "${D[@]}" --data tailwind=true "$tmp/tpl" tw >/dev/null
+grep -q '"tailwindDirectives": true' tw/biome.json || fail "tailwind biome option missing"
 echo "all template tests passed"

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
+{% if example_app -%}
 import { createNoteService } from "./services/notes";
 import { MemoryNoteStore } from "./store/note-store.memory";
 
@@ -13,6 +14,9 @@ const post = (a: ReturnType<typeof app>, body: unknown) =>
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+{%- else %}
+const app = () => createApp();
+{%- endif %}
 
 describe("api", () => {
   it("answers GET /health with 200", async () => {
@@ -20,7 +24,7 @@ describe("api", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "ok" });
   });
-
+{% if example_app %}
   it("creates and lists a note, normalizing the title", async () => {
     const a = app();
     const created = await post(a, { title: "  hello   world " });
@@ -47,12 +51,18 @@ describe("api", () => {
     const res = await app().request("/notes", { method: "POST", body: "nope" });
     expect(res.status).toBe(400);
   });
+{% else %}
+  it("answers 404 for an unknown route", async () => {
+    const res = await app().request("/nope");
+    expect(res.status).toBe(404);
+  });
+{% endif -%}
 });
 
 describe("web app", () => {
   const dir = mkdtempSync(join(tmpdir(), "web-"));
   writeFileSync(join(dir, "index.html"), "<html>home</html>");
-  const webApp = () => createApp(createNoteService(new MemoryNoteStore()), { webRoot: dir });
+  const webApp = () => createApp({% if example_app %}createNoteService(new MemoryNoteStore()), {% endif %}{ webRoot: dir });
 
   it("serves the entry page and keeps the API routes", async () => {
     const a = webApp();

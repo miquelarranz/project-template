@@ -1,3 +1,4 @@
+{% if example_app -%}
 import { z } from "zod";
 
 /** The body of `POST /notes`. The API validates with this; clients can reuse it. */
@@ -12,3 +13,7 @@ export const noteSchema = z.object({
   createdAt: z.string(),
 });
 export type Note = z.infer<typeof noteSchema>;
+{%- else -%}
+// Schemas shared between the API and its clients (for example with zod) go here.
+export {};
+{%- endif %}

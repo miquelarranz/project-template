@@ -1,22 +1,27 @@
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
+{% if example_app -%}
 import { createDb } from "./db/client";
+{% endif -%}
 import { runMigrations } from "./migrate";
+{% if example_app -%}
 import { PgNoteStore } from "./store/note-store.pg";
-
+{% endif %}
 const url = process.env.DATABASE_URL;
 
 // Runs only with a database (CI provides one); skipped locally otherwise.
 describe.skipIf(!url)("postgres", () => {
-  it("migrates (twice, safely) and stores a note", async () => {
+  it("migrates (twice, safely){% if example_app %} and stores a note{% endif %}", async () => {
     const sql = postgres(url as string);
     await sql`drop schema if exists drizzle cascade`;
+{%- if example_app %}
     await sql`drop table if exists notes`;
+{%- endif %}
     await sql.end();
 
     await runMigrations(url as string);
     await runMigrations(url as string);
-
+{% if example_app %}
     const { db, close } = createDb(url as string);
     try {
       const store = new PgNoteStore(db);
@@ -25,5 +30,8 @@ describe.skipIf(!url)("postgres", () => {
     } finally {
       await close();
     }
+{%- else %}
+    expect(true).toBe(true);
+{%- endif %}
   });
 });

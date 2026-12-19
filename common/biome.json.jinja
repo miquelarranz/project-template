@@ -15,6 +15,9 @@
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+{%- if tailwind %}
+  "css": { "parser": { "tailwindDirectives": true } },
+{%- endif %}
   "linter": {
     "enabled": true,
     "rules": {
