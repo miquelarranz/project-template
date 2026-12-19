@@ -1,0 +1,42 @@
+# Database backups
+
+A GitHub Actions workflow (`.github/workflows/backup.yml`) runs every day at 03:17 UTC (and on demand from the Actions tab). It runs `scripts/backup-db.sh`, which:
+
+1. Starts `flyctl mpg proxy <cluster-id>` in the background and waits for the local port it prints. The Fly Managed Postgres host (`direct.<cluster>.flympg.net`) only resolves inside Fly's private network, so the job never connects to it directly.
+2. `pg_dump`s the database through `127.0.0.1:<port>` in custom format and pipes it straight into `age`, encrypted to the public key in `scripts/backup-age-recipients.txt` (plaintext never touches disk). User, password and database name come from `BACKUP_DATABASE_URL`; its host and port are replaced with the proxy's. The proxy is always stopped when the script ends, on success or failure.
+3. Uploads `<repository name>-<UTC timestamp>.dump.age` to the private R2 backup bucket.
+4. Deletes backups older than `BACKUP_RETENTION_DAYS` (30 in the workflow). The new backup is never deleted.
+
+Any failing step (dump, encrypt, upload, delete) exits non-zero, so the run fails and GitHub emails the owner. The backup bucket (ADR 0002) must have no public URL: never enable the `r2.dev` URL or a custom domain on it.
+
+## One-time setup (by the owner)
+
+1. Generate an age key pair (`age-keygen -o key.txt`) and paste the public key (the `age1...` line) into `scripts/backup-age-recipients.txt`. Backups fail until you do.
+2. Create a private R2 bucket for backups, with public access off. Optionally add a lifecycle rule as a safety net on top of the script.
+3. Create an R2 API token limited to that bucket (Object Read & Write). It is the backup-only token.
+4. Add repository secrets (Settings, Secrets and variables, Actions): `BACKUP_DATABASE_URL` (its host and port are ignored, only user, password and database name matter), `BACKUP_FLY_MPG_CLUSTER_ID` (from `fly mpg list`), `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`.
+5. Fly token: the workflow uses `BACKUP_FLY_API_TOKEN` if set, else `FLY_API_TOKEN` (the deploy secret). A deploy token may lack access to the Postgres cluster; if the proxy fails with an authorization error, create a token that can reach it (`fly tokens create org`) and add it as `BACKUP_FLY_API_TOKEN`.
+6. `pg_dump` must be at least the server's major version. The workflow installs Postgres client 17; if the run fails with `server version mismatch`, set the repository variable `BACKUP_PG_MAJOR` (Settings, Secrets and variables, Actions, Variables tab) to the server's major version and re-run.
+7. Run the workflow once from the Actions tab and check that an object appears in the bucket.
+8. Keep the age private key (the match of the public key in the recipients file) in a password manager and offline copy. It is never committed or uploaded. Without it backups cannot be read.
+
+## Restore
+
+You need the backup file, the age private key file, and `age`, `pg_restore` (Postgres client tools of at least the major version the backup was taken from, 17 by default; `pg_restore` cannot read a dump from a newer major than itself).
+
+```sh
+# 1. Download a backup (any S3 client works; this uses the aws cli with the backup token)
+export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_DEFAULT_REGION=auto
+aws --endpoint-url https://<account-id>.r2.cloudflarestorage.com s3 ls s3://<backup-bucket>/
+aws --endpoint-url https://<account-id>.r2.cloudflarestorage.com s3 cp s3://<backup-bucket>/<repository name>-<stamp>.dump.age .
+
+# 2. Create an empty throwaway database and restore into it
+createdb {{ name }}_restore   # or: docker exec {{ name }}-postgres createdb -U {{ name }} {{ name }}_restore
+TARGET_DATABASE_URL=postgres://{{ name }}:{{ name }}@localhost:5432/{{ name }}_restore \
+  scripts/restore-db.sh <repository name>-<stamp>.dump.age /path/to/age-key.txt
+
+# 3. Check the data
+psql postgres://{{ name }}:{{ name }}@localhost:5432/{{ name }}_restore -c 'select count(*) from <table>'
+```
+
+`restore-db.sh` fails on a database that already has the tables. `RESTORE_FORCE=1` drops and recreates them: use it only when you mean to overwrite. To recover production, restore into a new Fly Postgres database, check it, then point `DATABASE_URL` at it (`fly secrets set`).

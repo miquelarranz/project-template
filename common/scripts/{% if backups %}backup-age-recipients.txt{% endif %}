@@ -1,0 +1,3 @@
+# age public key(s) the database backups are encrypted to, one per line (starts with age1).
+# Generate a pair with `age-keygen -o key.txt`; paste only the public key here.
+# The private key stays with the owner: never upload or commit it.

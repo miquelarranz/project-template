@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Decrypt a backup and restore it into the database given as TARGET_DATABASE_URL.
+# Usage: TARGET_DATABASE_URL=postgres://... scripts/restore-db.sh <backup.dump.age> <age-private-key-file>
+# Without RESTORE_FORCE=1 it fails on a database that already has the tables.
+# With RESTORE_FORCE=1 existing objects are dropped and recreated.
+# Point it at a throwaway database first.
+set -euo pipefail
+
+if [ "$#" -ne 2 ] || [ -z "${TARGET_DATABASE_URL:-}" ]; then
+  echo "usage: TARGET_DATABASE_URL=postgres://... $0 <backup.dump.age> <age-private-key-file>" >&2
+  exit 1
+fi
+backup="$1"
+key="$2"
+[ -f "$backup" ] || { echo "restore: no such file: $backup" >&2; exit 1; }
+[ -f "$key" ] || { echo "restore: no such key file: $key" >&2; exit 1; }
+
+opts=(--no-owner --no-privileges --exit-on-error)
+if [ "${RESTORE_FORCE:-}" = "1" ]; then
+  opts+=(--clean --if-exists)
+fi
+
+age -d -i "$key" "$backup" | pg_restore "${opts[@]}" --dbname "$TARGET_DATABASE_URL"
+echo "restore: done"

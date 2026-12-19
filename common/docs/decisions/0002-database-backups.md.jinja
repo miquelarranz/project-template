@@ -1,0 +1,17 @@
+# 0002: Database backups
+
+Status: accepted
+
+{% if backups -%}
+{{ name }} keeps encrypted off-Fly backups in addition to Fly's own. A daily GitHub Actions workflow (`.github/workflows/backup.yml`) dumps the database with `pg_dump`, encrypts it with age (the public key is in `scripts/backup-age-recipients.txt`, the private key is held offline by the owner) and uploads it to a private Cloudflare R2 bucket, deleting copies older than 30 days.
+
+Considered: relying on Fly's backups alone (a single provider and account holds both the data and its backups).
+
+Consequence: a lost age private key makes backups unreadable. See [backups](../backups.md).
+{%- else -%}
+{{ name }} relies on Fly's own backups. They are the only copy of the database: there are no off-Fly backups.
+
+Considered: encrypted off-Fly backups to R2. Not chosen for now to keep the setup small.
+
+Consequence: losing the Fly account or cluster loses the data and its backups. To add off-Fly backups later, set `backups: true` in `.copier-answers.yml` and run `copier update`, then follow the generated `docs/backups.md`.
+{%- endif %}
