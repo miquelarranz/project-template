@@ -9,7 +9,7 @@ pipx install copier
 copier copy gh:miquelarranz/project-template my-project
 ```
 
-It asks for `type` (`web-app` or `monorepo`), `mcp` (monorepo only), `name` (lowercase letters, digits and dashes; anything else is refused), `description`, `hosting` (`fly` or `none`) and, for `fly`, `app`, `domain`, `cheap_fly` and `backups`. With `hosting: none` there is no `fly.toml`, no deploy job and no Fly mention. Answers are saved in `.copier-answers.yml`.
+It asks for `type` (`web-app` or `monorepo`), `example_app` and `mcp` (monorepo only), `name` (lowercase letters, digits and dashes; anything else is refused), `description`, `hosting` (`fly` or `none`) and, for `fly`, `app`, `domain`, `cheap_fly` and `backups`. With `hosting: none` there is no `fly.toml`, no deploy job and no Fly mention. Everyone also gets `postgres_version` (default 16 for `web-app`, 17 for `monorepo`), `tailwind` (default no: adds `css.parser.tailwindDirectives` to `biome.json`), `template_adrs` (default yes) and `adr_start` (default 1). Answers are saved in `.copier-answers.yml`.
 
 Update an existing project later (it must be a git repo with a clean tree):
 
@@ -19,12 +19,18 @@ copier update
 
 Copying into an existing non-empty directory asks before overwriting each differing file; nothing is overwritten silently.
 
+## Adopting an existing repo
+
+- `example_app` (monorepo only, default **no**) controls the sample notes feature: API handlers, service and store, the `notes` migration, the shared note schemas and the web proxy for `/notes`. With no, none of it is generated and `copier update` never adds it. `apps/api/drizzle/` is once-only, so the repo's own migrations are never rewritten. `mcp` needs `example_app: true`, because its example tool lists notes.
+- `adr_start` numbers the template's ADRs (start from project-template, then database backups). If the repo already has ADRs up to 0005, answer `6`. `template_adrs: false` skips them; references in `docs/deploy.md` and `docs/backups.md` follow.
+- `postgres_version` and `tailwind` let a repo keep its own Postgres image and Tailwind-aware `biome.json` instead of diverging from the template.
+
 ## Managed vs once-only files
 
 | Kind | Files | On `copier update` |
 |---|---|---|
 | Managed (tooling) | `biome.json`, `.gitleaks.toml`, `.nvmrc`, `.gitignore`, `.github/workflows/secret-scan.yml` | Re-applied; local edits are merged, conflicts shown inline |
-| Once-only | `README.md`, `CLAUDE.md`, `docs/` (index, architecture, local-development, deploy, decisions with ADR 0001) | Written on first copy, never overwritten (`_skip_if_exists`) |
+| Once-only | `README.md`, `CLAUDE.md`, `docs/` (index, architecture, local-development, deploy, decisions with the template's ADRs); `apps/api/drizzle/` | Written on first copy, never overwritten (`_skip_if_exists`) |
 
 ## Layout
 
@@ -43,7 +49,7 @@ A pnpm and Turbo workspace: `apps/api` (Hono, Drizzle on Postgres; handlers → 
 
 A new project has no `pnpm-lock.yaml`: run `pnpm install` and commit it (the Dockerfile and CI install with `--frozen-lockfile`). The Postgres test in `apps/api` runs only when `DATABASE_URL` is set.
 
-Optional module: `mcp` (asked only for `monorepo`, default off) adds `packages/mcp`, an MCP server over the API: `POST /mcp` lists one example tool, `list_notes`. Auth is not included; `docs/architecture.md` says how to add it. Check it with `scripts/check-variant.sh monorepo-mcp`.
+Optional module: `mcp` (asked only for `monorepo`, default off) adds `packages/mcp`, an MCP server over the API: `POST /mcp` lists one example tool, `list_notes`. Auth is not included; `docs/architecture.md` says how to add it. Needs `example_app: true`. Check it with `scripts/check-variant.sh monorepo-mcp`.
 
 ## Web-app layer
 

@@ -7,6 +7,7 @@ _skip_if_exists:
   - README.md
   - CLAUDE.md
   - docs/
+  - apps/api/drizzle/
   - scripts/backup-age-recipients.txt
 _message_after_copy: |
   Project "{{ name }}" created in {{ _copier_conf.dst_path }}.
@@ -64,11 +65,17 @@ cheap_fly:
   when: "{{ hosting == 'fly' }}"
   default: false
 
-mcp:
+example_app:
   type: bool
-  help: Add an MCP server package (packages/mcp) exposing the API to AI clients?
+  help: Add the sample notes feature (API, migration, shared schema)? Leave off when adopting an existing repo
   default: false
   when: "{{ type == 'monorepo' }}"
+
+mcp:
+  type: bool
+  help: Add an MCP server package (packages/mcp) exposing the sample notes API to AI clients?
+  default: false
+  when: "{{ type == 'monorepo' and example_app }}"
 
 i18n:
   type: bool
@@ -104,4 +111,33 @@ backups:
   validator: >-
     {% if backups and hosting != 'fly' %}
     Backups need hosting: fly.
+    {% endif %}
+
+postgres_version:
+  type: str
+  help: Postgres major version for local development and CI
+  default: "{{ '16' if type == 'web-app' else '17' }}"
+  validator: >-
+    {% if not (postgres_version | regex_search('^[0-9]{2}$')) %}
+    Invalid Postgres version "{{ postgres_version }}": use the major version, for example "17".
+    {% endif %}
+
+tailwind:
+  type: bool
+  help: Does the project use Tailwind CSS? Makes biome.json parse Tailwind directives
+  default: false
+
+template_adrs:
+  type: bool
+  help: Add the template's own ADRs (start from project-template, database backups)?
+  default: true
+
+adr_start:
+  type: int
+  help: Number of the template's first ADR (set it past your last ADR when adopting a repo that has some)
+  default: 1
+  when: "{{ template_adrs }}"
+  validator: >-
+    {% if adr_start < 1 or adr_start > 9998 %}
+    The ADR number must be between 1 and 9998.
     {% endif %}

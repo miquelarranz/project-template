@@ -28,7 +28,7 @@ A push to `main` runs the `deploy` job in `.github/workflows/ci.yml`. It has `ne
 
 ## Backups
 
-{% if backups %}Encrypted off-Fly backups run daily from GitHub Actions to a private R2 bucket, in addition to Fly's own. See [backups](backups.md) for setup and restore, and ADR 0002.{% else %}Fly's own backups are the only copy of the database. There are no off-Fly backups; see ADR 0002 for how to add them.{% endif %}
+{% if backups %}Encrypted off-Fly backups run daily from GitHub Actions to a private R2 bucket, in addition to Fly's own. See [backups](backups.md) for setup and restore, and {% if template_adrs %}ADR {{ '%04d' % (adr_start + 1) }}{% else %}the backups decision{% endif %}.{% else %}Fly's own backups are the only copy of the database. There are no off-Fly backups; see {% if template_adrs %}ADR {{ '%04d' % (adr_start + 1) }}{% else %}the backups decision{% endif %} for how to add them.{% endif %}
 
 ## Rollback
 
@@ -39,7 +39,7 @@ Document here how a deploy happens, the one-time setup, the acceptance checks an
 
 ## Backups
 
-{% if backups %}Encrypted off-Fly backups run daily from GitHub Actions to a private R2 bucket, in addition to Fly's own. See [backups](backups.md) for setup and restore, and ADR 0002.{% else %}Fly's own backups are the only copy of the database. There are no off-Fly backups; see ADR 0002 for how to add them.{% endif %}
+{% if backups %}Encrypted off-Fly backups run daily from GitHub Actions to a private R2 bucket, in addition to Fly's own. See [backups](backups.md) for setup and restore, and {% if template_adrs %}ADR {{ '%04d' % (adr_start + 1) }}{% else %}the backups decision{% endif %}.{% else %}Fly's own backups are the only copy of the database. There are no off-Fly backups; see {% if template_adrs %}ADR {{ '%04d' % (adr_start + 1) }}{% else %}the backups decision{% endif %} for how to add them.{% endif %}
 {% endif %}
 {% else %}
 {{ name }} is not deployed by this template: there is no deploy job and no hosting config.

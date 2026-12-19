@@ -2,9 +2,11 @@
 # Generate one variant of the template and run the generated project's checks.
 # Usage: scripts/check-variant.sh <type>
 set -euo pipefail
-type="${1:?usage: check-variant.sh <web-app|web-app-i18n|monorepo|monorepo-mcp>}"
+type="${1:?usage: check-variant.sh <web-app|web-app-i18n|web-app-tailwind|monorepo|monorepo-example|monorepo-mcp>}"
 data=(--data type="$type")
-if [ "$type" = monorepo-mcp ]; then data=(--data type=monorepo --data mcp=true); fi
+if [ "$type" = monorepo-mcp ]; then data=(--data type=monorepo --data example_app=true --data mcp=true); fi
+if [ "$type" = monorepo-example ]; then data=(--data type=monorepo --data example_app=true --data postgres_version=16); fi
+if [ "$type" = web-app-tailwind ]; then data=(--data type=web-app --data tailwind=true --data postgres_version=17); fi
 if [ "$type" = web-app-i18n ]; then data=(--data type=web-app --data i18n=true --data languages=en,es); fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$(mktemp -d)/demo-app"
@@ -24,6 +26,10 @@ if grep -rIn '{{' "$out/.github" | grep -v '\${{'; then
 fi
 
 cd "$out"
+if [ "$type" = web-app-tailwind ]; then
+  # Tailwind directives must pass the generated biome config.
+  printf '@import "tailwindcss";\n\n@theme {\n  --color-brand: #123456;\n}\n\n.btn {\n  @apply px-2 py-1;\n}\n' > src/styles.css
+fi
 git init -q && git add -A
 run() { if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts?.['$1']?0:1)"; then pnpm run "$1"; else echo "skip $1 (no script)"; fi; }
 npx --yes @biomejs/biome@2 check --no-errors-on-unmatched .

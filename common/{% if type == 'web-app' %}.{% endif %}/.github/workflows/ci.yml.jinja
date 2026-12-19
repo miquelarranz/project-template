@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:{{ postgres_version }}
         env:
           POSTGRES_USER: {{ name }}
           POSTGRES_PASSWORD: {{ name }}

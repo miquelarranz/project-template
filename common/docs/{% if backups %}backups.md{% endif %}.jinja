@@ -7,7 +7,7 @@ A GitHub Actions workflow (`.github/workflows/backup.yml`) runs every day at 03:
 3. Uploads `<repository name>-<UTC timestamp>.dump.age` to the private R2 backup bucket.
 4. Deletes backups older than `BACKUP_RETENTION_DAYS` (30 in the workflow). The new backup is never deleted.
 
-Any failing step (dump, encrypt, upload, delete) exits non-zero, so the run fails and GitHub emails the owner. The backup bucket (ADR 0002) must have no public URL: never enable the `r2.dev` URL or a custom domain on it.
+Any failing step (dump, encrypt, upload, delete) exits non-zero, so the run fails and GitHub emails the owner. The backup bucket ({% if template_adrs %}ADR {{ '%04d' % (adr_start + 1) }}{% else %}the backups decision{% endif %}) must have no public URL: never enable the `r2.dev` URL or a custom domain on it.
 
 ## One-time setup (by the owner)
 

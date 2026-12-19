@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16
+    image: postgres:{{ postgres_version }}
     environment:
       POSTGRES_USER: {{ name }}
       POSTGRES_PASSWORD: {{ name }}
