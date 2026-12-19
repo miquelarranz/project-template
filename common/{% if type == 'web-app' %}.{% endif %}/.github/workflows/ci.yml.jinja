@@ -29,6 +29,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - run: node scripts/check-readme.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck

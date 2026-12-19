@@ -26,6 +26,7 @@ if grep -rIn '{{' "$out/.github" | grep -v '\${{'; then
 fi
 
 cd "$out"
+node scripts/check-readme.mjs
 if [ "$type" = web-app-tailwind ]; then
   # Tailwind directives must pass the generated biome config.
   printf '@import "tailwindcss";\n\n@theme {\n  --color-brand: #123456;\n}\n\n.btn {\n  @apply px-2 py-1;\n}\n' > src/styles.css

@@ -29,15 +29,19 @@ Copying into an existing non-empty directory asks before overwriting each differ
 
 | Kind | Files | On `copier update` |
 |---|---|---|
-| Managed (tooling) | `biome.json`, `.gitleaks.toml`, `.nvmrc`, `.gitignore`, `.github/workflows/secret-scan.yml` | Re-applied; local edits are merged, conflicts shown inline |
+| Managed (tooling) | `biome.json`, `scripts/check-readme.mjs`, `.gitleaks.toml`, `.nvmrc`, `.gitignore`, `.github/workflows/secret-scan.yml` | Re-applied; local edits are merged, conflicts shown inline |
 | Once-only | `README.md`, `CLAUDE.md`, `docs/` (index, architecture, local-development, deploy, decisions with the template's ADRs); `apps/api/drizzle/` | Written on first copy, never overwritten (`_skip_if_exists`) |
+
+## README standard
+
+Generated READMEs follow a fixed section order, checked by `scripts/check-readme.mjs` in each project's CI. See [docs/readme-standard.md](docs/readme-standard.md).
 
 ## Layout
 
 - `copier.yml`: questions and settings. Only `*.jinja` files are rendered (`_templates_suffix`), so GitHub `${{ }}` in workflows is left alone.
 - `common/`: the layer every project gets (`_subdirectory`).
 - `scripts/test-template.sh`: behaviour tests (copy, name validation, update, existing directory).
-- `scripts/check-variant.sh <type>`: generates a variant and runs its lint, typecheck, test and build.
+- `scripts/check-variant.sh <type>`: generates a variant, checks its README and runs its lint, typecheck, test and build.
 - `.github/workflows/ci.yml`: runs both scripts; fails if any generated variant fails.
 
 - `common/{% if type == 'web-app' %}.{% endif %}/`: the `web-app` layer (Astro SSR, Postgres, Fly), same mechanism.
