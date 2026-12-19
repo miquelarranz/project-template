@@ -103,4 +103,7 @@ bash -n bk-yes/scripts/backup-db.sh
 for f in scripts/backup-db.sh scripts/restore-db.sh .github/workflows/backup.yml; do [ -e "bk-no/$f" ] || fail "update to yes did not add $f"; done
 (cd bk-no && git add -A && git commit -qm yes && copier update "${D[@]}" --vcs-ref=HEAD --data backups=false >/dev/null 2>"$tmp/err" || { cat "$tmp/err" >&2; exit 1; })
 for f in scripts/backup-db.sh scripts/restore-db.sh .github/workflows/backup.yml; do [ ! -e "bk-no/$f" ] || fail "update to no did not remove $f"; done
+copier copy "${D[@]}" --data type=monorepo --data backups=true "$tmp/tpl" bk-mono >/dev/null
+for f in "${BK[@]}"; do [ -e "bk-mono/$f" ] || fail "monorepo backups=yes missing $f"; done
+grep -q "backups.md" bk-mono/docs/deploy.md || fail "monorepo deploy.md must mention backups"
 echo "all template tests passed"

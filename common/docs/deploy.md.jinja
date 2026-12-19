@@ -36,4 +36,8 @@ A failed migration or health check leaves the running version up. After a bad re
 {% else %}
 
 Document here how a deploy happens, the one-time setup, the acceptance checks and how to roll back.
+
+## Backups
+
+{% if backups %}Encrypted off-Fly backups run daily from GitHub Actions to a private R2 bucket, in addition to Fly's own. See [backups](backups.md) for setup and restore, and ADR 0002.{% else %}Fly's own backups are the only copy of the database. There are no off-Fly backups; see ADR 0002 for how to add them.{% endif %}
 {% endif %}
