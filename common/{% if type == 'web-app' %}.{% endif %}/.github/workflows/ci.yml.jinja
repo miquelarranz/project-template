@@ -35,7 +35,7 @@ jobs:
       - run: pnpm db:migrate
       - run: pnpm test
       - run: pnpm build
-
+{% if hosting == 'fly' %}
   deploy:
     # Only after every check passed, and only for a merge to main.
     needs: check
@@ -51,3 +51,4 @@ jobs:
       - run: flyctl deploy --remote-only
         env:
           FLY_API_TOKEN: {% raw %}${{ secrets.FLY_API_TOKEN }}{% endraw %}
+{% endif %}

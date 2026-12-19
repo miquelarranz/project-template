@@ -1,4 +1,4 @@
-# One image: the Astro Node server (dist/) plus the migration script (run as the Fly release command).
+# One image: the Astro Node server (dist/) plus the migration script (run as the release command).
 # Configuration comes from environment variables only; nothing secret is baked in.
 FROM node:26-slim AS base
 ENV PNPM_HOME=/pnpm

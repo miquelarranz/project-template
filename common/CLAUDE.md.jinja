@@ -27,5 +27,5 @@ Acceptance criteria met, lint, typecheck, tests and build green, docs updated (R
 
 ## Web app
 
-Astro SSR (`src/pages`, HTTP handlers in `src/server/handlers`), Postgres through plain SQL migrations in `drizzle/`, deployed to Fly (`fly.toml`, `Dockerfile`). Configuration comes from environment variables only (`src/server/config.ts`).
+Astro SSR (`src/pages`, HTTP handlers in `src/server/handlers`), Postgres through plain SQL migrations in `drizzle/`, {% if hosting == 'fly' %}deployed to Fly (`fly.toml`, `Dockerfile`){% else %}container image in `Dockerfile`, not deployed by the template{% endif %}. Configuration comes from environment variables only (`src/server/config.ts`).
 {% endif %}
