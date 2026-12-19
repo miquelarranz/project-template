@@ -101,3 +101,7 @@ backups:
   help: Add encrypted off-Fly backups (daily pg_dump, age-encrypted, to a private R2 bucket)?
   when: "{{ hosting == 'fly' }}"
   default: false
+  validator: >-
+    {% if backups and hosting != 'fly' %}
+    Backups need hosting: fly.
+    {% endif %}
